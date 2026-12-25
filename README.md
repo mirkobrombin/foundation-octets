@@ -15,11 +15,13 @@ Bytes that grow, for Foundation programs that read and write binary formats.
   nothing and moves nothing, so data that is cut short is safe to read.
 - `ZigZag` and `UnZigZag` map signed numbers to small ones without a sign, and `Unsigned` and `Signed`
   to the same 64 bits.
+- `Widened`, `Narrowed` and `Single` turn the bits of real numbers of 16 and 32 bits into those of 64
+  bits and back.
 
 ## Use
 
 ```
-dependency octets ^0.1.0 registry foundation
+dependency octets ^0.1.1 registry foundation
 ```
 
 ```foundation
