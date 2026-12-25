@@ -7,7 +7,7 @@ Bytes that grow, for Foundation programs that read and write binary formats.
 - `PushBig`, `PushLittle`, `Big`, `Little`, `SetBig` and `SetLittle` write and read numbers of one to
   eight bytes in either order, and `PushVarint` writes them in groups of seven bits.
 - `Repeat` adds bytes from before the end again, as compressed data does.
-- `Find`, `FindPart`, `Holds`, `Compare` and `Equal` search and compare. Do not compare secrets with
+- `Find`, `FindPart`, `Holds`, `Alike`, `Compare` and `Equal` search and compare. Do not compare secrets with
   them: how long they take tells where the bytes differ.
 - `Text`, `Bytes` and `Hex` return the bytes as a string, as `bytes.Bytes` and as digits. `FromText`,
   `FromBytes` and `FromHex` go the other way.

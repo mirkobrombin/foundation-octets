@@ -68,6 +68,14 @@ test "a repeat may reach into itself" {
     expect(whole == "abcabcabcaaaa")
 }
 
+test "bytes that are the same are counted" {
+    const whole = FromText("abcabcabx")
+    expect(whole.Alike(0, 3, 100) == 5 && whole.Alike(3, 0, 100) == 5)
+    expect(whole.Alike(0, 3, 2) == 2 && whole.Alike(0, 1, 9) == 0)
+    expect(whole.Alike(8, 8, 9) == 1 && whole.Alike(0, 9, 9) == 0)
+    expect(whole.Find(0x162, 0).IsNone())
+}
+
 test "parts are found and compared" {
     const whole = FromText("abababc")
     const found = whole.FindPart(FromText("ababc"), 0) else {

@@ -75,20 +75,27 @@ struct Octets {
 
     // Adds a number of `size` bytes, the highest byte first.
     fn PushBig(&self, value u64, size usize) void {
-        var left = size
-        while left > 0 {
-            left -= 1
-            self.Push(byteOf(value, left))
-        }
+        self.Resize(self.count + size, 0)
+        self.SetBig(self.count - size, value, size)
     }
 
     // Adds a number of `size` bytes, the lowest byte first.
     fn PushLittle(&self, value u64, size usize) void {
-        var index usize = 0
-        while index < size {
-            self.Push(byteOf(value, index))
-            index += 1
+        if size > 8 {
+            panic("a number has eight bytes at most")
         }
+        self.reserve(size)
+        var held = value
+        // SAFETY: bounds: there is room for the bytes, the number has eight,
+        // and its first one is the lowest on every target.
+        unsafe {
+            copyMemory(
+                self.block + self.count,
+                pointerCast<*u8>(addressOf(held)),
+                size
+            )
+        }
+        self.count += size
     }
 
     // Adds a number in as few groups of seven bits as it needs, the lowest
@@ -117,11 +124,18 @@ struct Octets {
     // Returns the number of `size` bytes, eight at most, at a position, the
     // lowest byte first. Bytes past the end panic.
     fn Little(self, index usize, size usize) u64 {
+        if size > 8 || index > self.count || self.count - index < size {
+            panic("number past the end of the bytes")
+        }
         var out u64 = 0
-        var left = size
-        while left > 0 {
-            left -= 1
-            out = (out << 8) | self.At(index + left)
+        // SAFETY: bounds: the bytes lie under the count, the number has room
+        // for eight, and its first byte is the lowest on every target.
+        unsafe {
+            copyMemory(
+                pointerCast<*u8>(addressOf(out)),
+                self.block + index,
+                size
+            )
         }
         out
     }
@@ -142,6 +156,24 @@ struct Octets {
             self.Set(index + at, byteOf(value, at))
             at += 1
         }
+    }
+
+    // Counts how many bytes in a row are the same at two positions, `most` at
+    // most. Stops at the end of the bytes.
+    fn Alike(self, first usize, second usize, most usize) usize {
+        const later = first if first > second else second
+        if later >= self.count return 0
+        const end = smaller(most, self.count - later)
+        var out usize = 0
+        // SAFETY: bounds: both positions plus `out` stay under the count.
+        unsafe {
+            const left = self.block + first
+            const right = self.block + second
+            while out < end && *(left + out) == *(right + out) {
+                out += 1
+            }
+        }
+        out
     }
 
     // Adds other bytes at the end.
@@ -256,12 +288,15 @@ struct Octets {
     fn Compare(self, other Octets) i32 {
         const both = smaller(self.count, other.count)
         var index usize = 0
-        while index < both {
-            const left = self.At(index)
-            const right = other.At(index)
-            if left < right return -1
-            if left > right return 1
-            index += 1
+        // SAFETY: bounds: the position is under the count of both.
+        unsafe {
+            while index < both {
+                const left = *(self.block + index)
+                const right = *(other.block + index)
+                if left < right return -1
+                if left > right return 1
+                index += 1
+            }
         }
         if self.count < other.count return -1
         if self.count > other.count return 1
@@ -270,10 +305,16 @@ struct Octets {
 
     // Finds a byte at a position or after it.
     fn Find(self, value u64, from usize) Option<usize> {
+        const byte = u8.From(value) else {
+            return .None
+        }
         var index = from
-        while index < self.count {
-            if self.At(index) == value return .Some(index)
-            index += 1
+        // SAFETY: bounds: the position is under the count.
+        unsafe {
+            while index < self.count {
+                if *(self.block + index) == byte return .Some(index)
+                index += 1
+            }
         }
         .None
     }
