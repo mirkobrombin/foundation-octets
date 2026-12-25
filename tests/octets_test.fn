@@ -1,0 +1,152 @@
+package octets
+
+fn hex(value String) Octets {
+    const out = FromHex(value) else {
+        panic("not hexadecimal: " + value)
+    }
+    out
+}
+
+test "bytes are written and read in both orders" {
+    var out = New()
+    out.PushBig(0x0102030405060708, 8)
+    out.PushLittle(0x0102030405060708, 8)
+    out.PushBig(0xABCDEF, 2)
+    out.PushLittle(0xABCDEF, 3)
+    expect(out.Hex() == "01020304050607080807060504030201cdefefcdab")
+    expect(out.Big(0, 8) == 0x0102030405060708)
+    expect(out.Little(8, 8) == 0x0102030405060708)
+    expect(out.Big(16, 2) == 0xCDEF && out.Little(18, 3) == 0xABCDEF)
+    out.SetBig(0, 0xFFFFFFFFFFFFFFFF, 8)
+    expect(out.Little(0, 8) == 0xFFFFFFFFFFFFFFFF)
+    out.SetLittle(1, 0x1234, 2)
+    expect(out.Part(0, 4).Hex() == "ff3412ff")
+    out.Set(0, 0x1FE)
+    expect(out.At(0) == 0xFE)
+}
+
+test "blocks grow, shrink and copy" {
+    var out = New()
+    expect(out.IsEmpty() && out.Hex() == "" && out.Copy().IsEmpty())
+    var index u64 = 0
+    while index < 100000 {
+        out.Push(index)
+        index += 1
+    }
+    expect(out.Len() == 100000 && out.At(99999) == 159)
+    const copy = out.Copy()
+    out.Resize(10, 0)
+    out.Resize(12, 7)
+    expect(out.Hex() == "000102030405060708090707")
+    expect(copy.Len() == 100000 && copy.At(300) == 44)
+    out.Clear()
+    out.AddText("né")
+    out.AddPart(copy, 65, 68)
+    out.Add(FromText("!"))
+    const whole = out.Text() else {
+        panic("text")
+    }
+    expect(whole == "néABC!")
+    expect(hex("ff").Text().IsNone())
+    const kept = out.Bytes()
+    const size = kept.Len() else {
+        panic("length")
+    }
+    expect(size == 7 && FromBytes(kept).Equal(out))
+    const none = New().Bytes()
+    expect(FromBytes(none).IsEmpty())
+}
+
+test "a repeat may reach into itself" {
+    var out = FromText("abc")
+    out.Repeat(3, 7)
+    out.Repeat(1, 3)
+    out.Repeat(5, 0)
+    const whole = out.Text() else {
+        panic("text")
+    }
+    expect(whole == "abcabcabcaaaa")
+}
+
+test "parts are found and compared" {
+    const whole = FromText("abababc")
+    const found = whole.FindPart(FromText("ababc"), 0) else {
+        panic("not found")
+    }
+    expect(found == 2)
+    expect(whole.FindPart(FromText("ababc"), 3).IsNone())
+    expect(whole.FindPart(New(), 7).IsSome())
+    expect(whole.FindPart(New(), 8).IsNone())
+    expect(whole.Find(99, 0).IsSome() && whole.Find(99, 7).IsNone())
+    expect(whole.Holds(FromText("bc"), 5) && !whole.Holds(FromText("bc"), 6))
+    expect(!whole.Holds(FromText("c"), 100))
+    expect(hex("01").Compare(hex("0100")) == -1)
+    expect(hex("02").Compare(hex("0100")) == 1)
+    expect(hex("ff").Compare(hex("FF")) == 0)
+    expect(FromHex("abc").IsNone() && FromHex("0g").IsNone())
+}
+
+test "numbers in groups of seven bits come back" {
+    const values [9]u64 = [
+        0, 1, 127, 128, 300, 16383, 16384, 0x7FFFFFFFFFFFFFFF,
+        0xFFFFFFFFFFFFFFFF
+    ]
+    for value in values {
+        var out = New()
+        out.PushVarint(value)
+        var from = Read($out)
+        const got = from.Varint() else {
+            panic("varint")
+        }
+        expect(got == value && from.Left() == 0)
+    }
+    var out = New()
+    out.PushVarint(300)
+    expect(out.Hex() == "ac02")
+    // Eleven bytes, more than 64 bits, and one that is cut short.
+    for wrong in ["8080808080808080808001", "ffffffffffffffffff02", "80", ""] {
+        const held = hex(wrong)
+        var from = Read($held)
+        expect(from.Varint().IsNone() && from.Position() == 0)
+    }
+}
+
+test "signs map to numbers without one and back" {
+    const least i64 = -9223372036854775808
+    const most i64 = 9223372036854775807
+    const values [7]i64 = [0, -1, 1, -2, 2147483647, most, least]
+    for value in values {
+        expect(UnZigZag(ZigZag(value)) == value)
+        expect(Signed(Unsigned(value)) == value)
+    }
+    expect(ZigZag(-1) == 1 && ZigZag(1) == 2 && ZigZag(least) == Unsigned(-1))
+    expect(Unsigned(-2) == 0xFFFFFFFFFFFFFFFE)
+}
+
+test "a reader stops at the end" {
+    const held = hex("0102030405c3a9ff")
+    var from = Read($held)
+    const first = from.Byte() else {
+        panic("byte")
+    }
+    const second = from.Big(2) else {
+        panic("big")
+    }
+    const third = from.Little(2) else {
+        panic("little")
+    }
+    expect(first == 1 && second == 0x0203 && third == 0x0504)
+    expect(from.Big(4).IsNone() && from.Position() == 5)
+    const letter = from.Text(2) else {
+        panic("text")
+    }
+    expect(letter == "é")
+    expect(from.Text(1).IsNone() && from.Left() == 1)
+    expect(from.Peek().IsSome() && from.Take(2).IsNone())
+    expect(!from.Skip(2) && from.Skip(1))
+    expect(from.Byte().IsNone() && from.Peek().IsNone())
+    const rest = from.Take(0) else {
+        panic("nothing")
+    }
+    expect(rest.IsEmpty())
+}
