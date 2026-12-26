@@ -109,6 +109,31 @@ struct Octets {
         self.Push(rest)
     }
 
+    // Adds a character in UTF-8. A code point that no text can hold becomes
+    // U+FFFD.
+    fn PushCode(&self, code u64) void {
+        if code < 128 {
+            self.Push(code)
+            return
+        }
+        var kept = code
+        if (code >= 0xD800 && code < 0xE000) || code > 0x10FFFF {
+            kept = 0xFFFD
+        }
+        if kept < 0x800 {
+            self.Push((kept >> 6) | 0xC0)
+        } else {
+            if kept < 0x10000 {
+                self.Push((kept >> 12) | 0xE0)
+            } else {
+                self.Push((kept >> 18) | 0xF0)
+                self.Push(((kept >> 12) & 63) | 0x80)
+            }
+            self.Push(((kept >> 6) & 63) | 0x80)
+        }
+        self.Push((kept & 63) | 0x80)
+    }
+
     // Returns the number of `size` bytes, eight at most, at a position, the
     // highest byte first. Bytes past the end panic.
     fn Big(self, index usize, size usize) u64 {

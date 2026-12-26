@@ -258,3 +258,25 @@ test "real numbers become narrower and wider" {
     expect(Widened(0x7F7FFFFF, 8, 23) == 0x47EFFFFFE0000000)
     expect(Narrowed(0x3FB999999999999A, 8, 23).IsNone())
 }
+
+test "characters become UTF-8" {
+    const codes [8]u64 = [
+        0x24, 0x7F, 0x80, 0xA3, 0x7FF, 0x800, 0x20AC, 0xFFFF
+    ]
+    var out = New()
+    for code in codes {
+        out.PushCode(code)
+    }
+    out.PushCode(0x10000)
+    out.PushCode(0x10FFFF)
+    expect(
+        out.Hex() ==
+        "247fc280c2a3dfbfe0a080e282acefbfbff0908080f48fbfbf"
+    )
+    // Halves of a pair and numbers that are too large are no characters.
+    var none = New()
+    none.PushCode(0xD800)
+    none.PushCode(0xDFFF)
+    none.PushCode(0x110000)
+    expect(none.Hex() == "efbfbdefbfbdefbfbd")
+}

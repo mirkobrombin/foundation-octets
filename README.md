@@ -6,6 +6,7 @@ Bytes that grow, for Foundation programs that read and write binary formats.
   at the end, `At` and `Set` anywhere. A position past the end panics, as an array index does.
 - `PushBig`, `PushLittle`, `Big`, `Little`, `SetBig` and `SetLittle` write and read numbers of one to
   eight bytes in either order, and `PushVarint` writes them in groups of seven bits.
+- `PushCode` adds a character in UTF-8, by its code point.
 - `Repeat` adds bytes from before the end again, as compressed data does.
 - `Find`, `FindPart`, `Holds`, `Alike`, `Compare` and `Equal` search and compare. Do not compare secrets with
   them: how long they take tells where the bytes differ.
