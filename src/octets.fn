@@ -271,13 +271,18 @@ struct Octets {
     // Makes the length `count`, dropping bytes from the end or adding `fill`
     // there.
     fn Resize(&self, count usize, fill u64) void {
-        if count > self.count {
-            self.reserve(count - self.count)
+        if count <= self.count {
+            self.count = count
+            return
         }
+        const start = self.count
+        self.reserve(count - start)
+        self.Push(fill)
+        // What is there already is repeated, twice as much each time.
         while self.count < count {
-            self.Push(fill)
+            const done = self.count - start
+            self.Repeat(done, smaller(count - self.count, done))
         }
-        self.count = count
     }
 
     // Drops every byte and keeps the memory for new ones.

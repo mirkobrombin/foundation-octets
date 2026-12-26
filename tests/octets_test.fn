@@ -38,6 +38,15 @@ test "blocks grow, shrink and copy" {
     out.Resize(10, 0)
     out.Resize(12, 7)
     expect(out.Hex() == "000102030405060708090707")
+    var filled = FromText("ab")
+    filled.Resize(2, 9)
+    filled.Resize(1000, 9)
+    expect(filled.Len() == 1000 && filled.At(1) == 98)
+    var place usize = 2
+    while place < 1000 {
+        expect(filled.At(place) == 9)
+        place += 1
+    }
     expect(copy.Len() == 100000 && copy.At(300) == 44)
     out.Clear()
     out.AddText("né")
