@@ -137,13 +137,8 @@ struct Octets {
     // Returns the number of `size` bytes, eight at most, at a position, the
     // highest byte first. Bytes past the end panic.
     fn Big(self, index usize, size usize) u64 {
-        var out u64 = 0
-        var at usize = 0
-        while at < size {
-            out = (out << 8) | self.At(index + at)
-            at += 1
-        }
-        out
+        if size == 0 return 0
+        turnedOver(self.Little(index, size)) >> ((8 - u64.From(size)) * 8)
     }
 
     // Returns the number of `size` bytes, eight at most, at a position, the
@@ -548,4 +543,13 @@ fn Unsigned(value i64) u64 {
     if value >= 0 return u64FromSigned(value)
     const all u64 = 0xFFFFFFFFFFFFFFFF
     all - u64FromSigned(-(value + 1))
+}
+
+// Puts the eight bytes of a number in the other order.
+fn turnedOver(value u64) u64 {
+    const ones = ((value >> 8) & 0x00FF00FF00FF00FF) |
+        ((value & 0x00FF00FF00FF00FF) << 8)
+    const twos = ((ones >> 16) & 0x0000FFFF0000FFFF) |
+        ((ones & 0x0000FFFF0000FFFF) << 16)
+    (twos >> 32) | ((twos & 0xFFFFFFFF) << 32)
 }
